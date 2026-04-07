@@ -50,9 +50,7 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
         _isLoading = false;
         _isDone = true;
         _addedCount = result;
-        _statusMsg = result > 0
-            ? '订阅成功！共导入 $result 个频道'
-            : '未解析到频道，请检查链接格式';
+        _statusMsg = result > 0 ? '订阅成功！共导入 $result 个频道' : '未解析到频道，请检查链接格式';
       });
     }
   }
@@ -76,11 +74,14 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: theme.primaryColor.withOpacity(0.1),
+                      color: theme.primaryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.subscriptions_rounded,
-                        color: theme.primaryColor, size: 22),
+                    child: Icon(
+                      Icons.subscriptions_rounded,
+                      color: theme.primaryColor,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Text(
@@ -109,9 +110,12 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                         hintText: '例如：CCTV 直播源',
                         prefixIcon: const Icon(Icons.label_outline),
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 14),
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
                       ),
                       validator: (v) =>
                           (v == null || v.trim().isEmpty) ? '请输入订阅源名称' : null,
@@ -126,9 +130,12 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                         hintText: 'https://example.com/playlist.m3u',
                         prefixIcon: const Icon(Icons.link_rounded),
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 14),
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
                       ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return '请输入链接';
@@ -148,12 +155,14 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 12),
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: _isDone
                         ? (_addedCount > 0
-                            ? Colors.green[50]
-                            : Colors.orange[50])
+                              ? Colors.green[50]
+                              : Colors.orange[50])
                         : Colors.blue[50],
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
@@ -191,8 +200,8 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                             fontSize: 13,
                             color: _isDone
                                 ? (_addedCount > 0
-                                    ? Colors.green[800]
-                                    : Colors.orange[800])
+                                      ? Colors.green[800]
+                                      : Colors.orange[800])
                                 : Colors.blue[800],
                           ),
                         ),
@@ -208,11 +217,14 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       child: Text(_isDone ? '关闭' : '取消'),
                     ),
@@ -227,13 +239,17 @@ class _SubscribeDialogState extends State<SubscribeDialog> {
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white))
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
                             : const Icon(Icons.download_rounded, size: 18),
                         label: Text(_isLoading ? '订阅中...' : '立即订阅'),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
                     ),

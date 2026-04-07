@@ -8,17 +8,62 @@ class ChannelProvider extends ChangeNotifier {
   final M3uParserService _parser = M3uParserService();
 
   List<Channel> _channels = [];
+  List<FavoriteChannel> _favorites = [];
   bool _isSyncing = false;
   String _syncInfo = '';
 
   List<Channel> get channels => _channels;
+  List<FavoriteChannel> get favorites => _favorites;
   bool get isSyncing => _isSyncing;
   String get syncInfo => _syncInfo;
 
-  // 加载本地频道
+  // 加载本地频道（去重显示）
   Future<void> loadChannels() async {
-    _channels = await _db.getChannels();
+    final allChannels = await _db.getChannels();
+
+    // 按名称去重，保留第一个（最新的）
+    final Map<String, Channel> uniqueChannels = {};
+    for (var channel in allChannels) {
+      if (!uniqueChannels.containsKey(channel.name)) {
+        uniqueChannels[channel.name] = channel;
+      }
+    }
+
+    _channels = uniqueChannels.values.toList();
+
+    // 同步收藏状态
+    final favorites = await _db.getFavorites();
+    final favoriteNames = favorites.map((f) => f.name).toSet();
+    final favoriteTvgIds = favorites
+        .map((f) => f.tvgId)
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
+    _channels = _channels.map((channel) {
+      final isFavorite =
+          favoriteNames.contains(channel.name) ||
+          (channel.tvgId.isNotEmpty && favoriteTvgIds.contains(channel.tvgId));
+      return channel.copyWith(isFavorite: isFavorite);
+    }).toList();
+
     notifyListeners();
+  }
+
+  // 获取同名频道的所有源（用于换源）
+  Future<List<Channel>> getChannelSources(String channelName) async {
+    return await _db.getChannelsByName(channelName);
+  }
+
+  // 加载收藏频道
+  Future<void> loadFavorites() async {
+    _favorites = await _db.getFavorites();
+    notifyListeners();
+  }
+
+  // 检查是否有配置源
+  Future<bool> hasSources() async {
+    final sources = await _db.getSources();
+    return sources.isNotEmpty;
   }
 
   /// 通过 M3U 链接批量订阅频道
@@ -55,8 +100,13 @@ class ChannelProvider extends ChangeNotifier {
       // 保存订阅源到数据库，方便后续同步刷新
       await _db.insertSource(M3uSource(name: name, url: url));
 
-      // 刷新频道列表
+      // 激活收藏频道
+      await _db.activateFavorites();
+
+      // 刷新频道列表和收藏列表
       await loadChannels();
+      await loadFavorites();
+
       onProgress?.call('订阅成功！新增 $addedCount 个频道');
     } catch (e) {
       onProgress?.call('订阅失败: $e');
@@ -65,7 +115,7 @@ class ChannelProvider extends ChangeNotifier {
     return addedCount;
   }
 
-  // 同步源并抓取频道 (一期功能 3. 手动同步)
+  // 同步源并抓取频道
   Future<void> syncFromSources() async {
     _isSyncing = true;
     _syncInfo = '正在获取源列表...';
@@ -73,18 +123,34 @@ class ChannelProvider extends ChangeNotifier {
 
     try {
       List<M3uSource> sources = await _db.getSources();
+
+      if (sources.isEmpty) {
+        // 如果没有源，清空频道列表
+        await _db.clearChannels();
+        _syncInfo = '没有配置播放源，已清空频道列表';
+        await loadChannels();
+        return;
+      }
+
+      // 清空现有频道，从源重新获取
+      await _db.clearChannels();
+
       for (var source in sources) {
         _syncInfo = '同步: ${source.name}...';
         notifyListeners();
-        
+
         List<Channel> fetchedChannels = await _parser.parseFromUrl(source.url);
         for (var channel in fetchedChannels) {
-            await _db.insertChannel(channel);
+          await _db.insertChannel(channel);
         }
       }
-      
+
+      // 激活收藏频道
+      await _db.activateFavorites();
+
       _syncInfo = '同步完成';
       await loadChannels();
+      await loadFavorites();
     } catch (e) {
       _syncInfo = '同步失败: $e';
     } finally {
@@ -93,27 +159,73 @@ class ChannelProvider extends ChangeNotifier {
     }
   }
 
-  // 手动添加 (一期功能 2. 手动添加)
+  // 手动添加频道
   Future<void> addChannel(Channel channel) async {
     await _db.insertChannel(channel);
     await loadChannels();
   }
 
-  // 手动更新
+  // 手动更新频道
   Future<void> updateChannel(Channel channel) async {
     await _db.updateChannel(channel);
     await loadChannels();
   }
 
-  // 手动删除
+  // 手动删除频道
   Future<void> deleteChannel(int id) async {
     await _db.deleteChannel(id);
     await loadChannels();
   }
 
-  // 切换收藏
+  // 添加收藏频道
+  Future<void> addFavorite(Channel channel) async {
+    // 检查是否已收藏
+    final existing = await _db.getFavoriteByName(
+      channel.name,
+      tvgId: channel.tvgId,
+    );
+    if (existing != null) return;
+
+    final favorite = FavoriteChannel(
+      tvgId: channel.tvgId,
+      name: channel.name,
+      logo: channel.logo,
+      group: channel.group,
+    );
+    await _db.addFavorite(favorite);
+    await loadFavorites();
+  }
+
+  // 删除收藏频道
+  Future<void> removeFavorite(int id) async {
+    await _db.deleteFavorite(id);
+    await loadFavorites();
+  }
+
+  // 检查频道是否已收藏
+  Future<bool> isFavorite(Channel channel) async {
+    return await _db.isFavorite(channel.name);
+  }
+
+  // 获取收藏频道的当前可用频道
+  Future<Channel?> getFavoriteChannel(FavoriteChannel favorite) async {
+    return await _db.getFavoriteChannelUrl(favorite);
+  }
+
+  // 切换收藏状态
   Future<void> toggleFavorite(Channel channel) async {
-    final updated = channel.copyWith(isFavorite: !channel.isFavorite);
-    await updateChannel(updated);
+    final isFav = await isFavorite(channel);
+    if (isFav) {
+      // 找到并删除收藏
+      final favorite = await _db.getFavoriteByName(
+        channel.name,
+        tvgId: channel.tvgId,
+      );
+      if (favorite != null) {
+        await removeFavorite(favorite.id!);
+      }
+    } else {
+      await addFavorite(channel);
+    }
   }
 }

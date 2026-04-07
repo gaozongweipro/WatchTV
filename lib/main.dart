@@ -4,6 +4,7 @@ import 'providers/channel_provider.dart';
 import 'ui/main_screen.dart';
 import 'ui/add_edit_channel_screen.dart';
 import 'ui/sources_screen.dart';
+import 'ui/my_channels_screen.dart';
 import 'models/channel.dart';
 
 void main() {
@@ -17,9 +18,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => ChannelProvider()),
-      ],
+      providers: [ChangeNotifierProvider(create: (_) => ChannelProvider())],
       child: MaterialApp(
         title: 'Watch TV',
         debugShowCheckedModeBanner: false,
@@ -44,14 +43,21 @@ class MyApp extends StatelessWidget {
             return MaterialPageRoute(builder: (_) => const MainScreen());
           }
           if (settings.name == '/add-channel') {
-            return MaterialPageRoute(builder: (_) => const AddEditChannelScreen());
+            return MaterialPageRoute(
+              builder: (_) => const AddEditChannelScreen(),
+            );
           }
           if (settings.name == '/edit-channel') {
             final channel = settings.arguments as Channel;
-            return MaterialPageRoute(builder: (_) => AddEditChannelScreen(channel: channel));
+            return MaterialPageRoute(
+              builder: (_) => AddEditChannelScreen(channel: channel),
+            );
           }
           if (settings.name == '/sources') {
             return MaterialPageRoute(builder: (_) => const M3uSourcesScreen());
+          }
+          if (settings.name == '/my-channels') {
+            return MaterialPageRoute(builder: (_) => const MyChannelsScreen());
           }
           return null;
         },
