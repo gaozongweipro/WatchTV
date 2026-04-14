@@ -49,3 +49,54 @@
      kotlin.incremental=false
      ```
 - **备选方案**: 将 pub 缓存迁移到项目所在盘（设置环境变量 `PUB_CACHE=D:\pub_cache` 后重新 `flutter pub get`）
+
+## 8. Gradle 无法下载 AGP 8.9.1 依赖（TLS 握手失败）
+- **问题**: `Could not resolve com.android.tools:sdklib:31.9.1` / `Remote host terminated the handshake`
+- **原因**:
+  1. AGP 8.9.1 版本过新，国内阿里云镜像可能未同步
+  2. `settings.gradle.kts` 和 `build.gradle.kts` 的 repositories 未配置国内镜像源，直连 Google Maven 被防火墙拦截
+- **解决**:
+  1. 降级 AGP 版本：在 `settings.gradle.kts` 中将 `8.9.1` 改为 `8.7.3`
+  2. 在 `settings.gradle.kts` 的 `pluginManagement.repositories` 和 `build.gradle.kts` 的 `allprojects.repositories` 中添加阿里云镜像：
+     ```kotlin
+     maven { url = uri("https://maven.aliyun.com/repository/google") }
+     maven { url = uri("https://maven.aliyun.com/repository/central") }
+     maven { url = uri("https://maven.aliyun.com/repository/public") }
+     maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+     ```
+  3. 镜像源需放在 `google()` 和 `mavenCentral()` 之前，优先使用
+
+## 9. Gradle JVM 内存不足（mmap failed）
+- **问题**: `Native memory allocation (mmap) failed to map 528482304 bytes for G1 virtual space`
+- **原因**: `gradle.properties` 中 `-Xmx8G -XX:MaxMetaspaceSize=4G` 设置过大，超出系统可用物理内存
+- **解决**: 将 JVM 参数调整为合理值：
+  ```properties
+  org.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=256m -XX:+HeapDumpOnOutOfMemoryError
+  ```
+
+## 10. sqflite_platform_interface 编译错误（pub 缓存损坏）
+- **问题**: `Undefined name 'sqliteError'. if (e.code == sqliteError Code)`
+- **原因**: pub 缓存中的包文件损坏（可能是之前 OOM 崩溃导致）
+- **解决**: 执行 `flutter pub cache repair` 重新下载所有缓存包
+
+## 11. CachedNetworkImage Logo 无法显示
+- **问题**: 频道列表中的 Logo 图片无法加载，显示为占位符
+- **原因**:
+  1. 部分 Logo URL 对 Referer 有限制，默认不发送 Referer
+  2. User-Agent 使用桌面端 UA 可能被部分 CDN 拒绝
+  3. 图片分辨率过高导致内存占用大
+- **解决**:
+  1. 使用移动端 User-Agent: `Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36`
+  2. 设置空 Referer 头: `'Referer': ''`
+  3. 限制内存缓存尺寸: `memCacheWidth: 64, memCacheHeight: 64`
+  4. Logo 加载失败时显示频道名首字作为回退
+
+## 12. EPG 节目单获取
+- **说明**: 通过公开 DIYP 格式 EPG 接口获取当前播放节目
+- **API**: `https://epg.112114.xyz/api/diyp/?ch=CCTV1&date=2024-01-01`
+- **注意**: EPG 为辅助功能，接口不可用时不影响主体使用，带有 10 分钟本地缓存
+
+## 13. M3U8 频直播源播放一段后停止（重复循环）
+- **问题**: IPTV 直播源（通常为 .m3u8 格式）只会播放一小段之后就会播放失败，再次刷新后会重复播放那一段（类似只播放缓存片段）。
+- **原因**: `video_player` 底层使用的 ExoPlayer 在解析未知或缺少规范 Header (如 `Content-Type: application/vnd.apple.mpegurl`) 的服务器响应时，会错误地将直播格式解读为普通静态视频文件（VOD/MP4）。这导致它只会去拉取第一个 `.ts` 切片，然后便以为视频结束而停止读取新的流。
+- **解决**: 在创建 `VideoPlayerController.networkUrl` 时，强行指定格式提示 `formatHint: VideoFormat.hls`，强制让播放器使用 HLS 直播逻辑连续加载片段。

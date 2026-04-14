@@ -47,7 +47,6 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
         logo: _logoController.text,
         group: _groupController.text,
         isAvailable: _isAvailable,
-        isFavorite: widget.channel?.isFavorite ?? false,
       );
 
       if (widget.channel == null) {
@@ -65,10 +64,7 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
       appBar: AppBar(
         title: Text(widget.channel == null ? '添加频道' : '编辑频道'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.check),
-            onPressed: _saveChannel,
-          ),
+          IconButton(icon: const Icon(Icons.check), onPressed: _saveChannel),
         ],
       ),
       body: SingleChildScrollView(
@@ -84,7 +80,9 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
                   labelText: '频道名称 *',
                   filled: true,
                   fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 validator: (value) => value!.isEmpty ? '请输入名称' : null,
               ),
@@ -95,7 +93,9 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
                   labelText: '播放链接 (m3u8) *',
                   filled: true,
                   fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 validator: (value) => value!.isEmpty ? '请输入 URL' : null,
               ),
@@ -106,7 +106,9 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
                   labelText: '频道 Logo 链接',
                   filled: true,
                   fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -116,14 +118,19 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
                   labelText: '分组',
                   filled: true,
                   fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('状态: 是否可用', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const Text(
+                    '状态: 是否可用',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                   Switch(
                     value: _isAvailable,
                     onChanged: (value) => setState(() => _isAvailable = value),
@@ -135,7 +142,9 @@ class _AddEditChannelScreenState extends State<AddEditChannelScreen> {
                 onPressed: _saveChannel,
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   backgroundColor: Theme.of(context).primaryColor,
                   foregroundColor: Colors.white,
                 ),

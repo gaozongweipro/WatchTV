@@ -64,14 +64,26 @@ class _MyChannelsScreenState extends State<MyChannelsScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.sync),
-            tooltip: '同步频道',
-            onPressed: () {
-              context.read<ChannelProvider>().syncFromSources();
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('正在同步频道...')));
+          Consumer<ChannelProvider>(
+            builder: (context, provider, child) {
+              return IconButton(
+                icon: provider.isSyncing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync),
+                tooltip: provider.isSyncing ? '同步中...' : '同步频道',
+                onPressed: provider.isSyncing
+                    ? null
+                    : () {
+                        provider.syncFromSources();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('正在同步频道...')),
+                        );
+                      },
+              );
             },
           ),
         ],

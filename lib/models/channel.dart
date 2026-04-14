@@ -6,7 +6,6 @@ class Channel {
   final String logo; // 频道标志 URL
   final String url; // 播放地址
   final String group; // 分组名称
-  final bool isFavorite; // 是否收藏
   final bool isAvailable; // 是否可用状态
 
   Channel({
@@ -16,7 +15,6 @@ class Channel {
     this.logo = '',
     required this.url,
     this.group = 'Default',
-    this.isFavorite = false,
     this.isAvailable = true,
   });
 
@@ -28,7 +26,6 @@ class Channel {
       'logo': logo,
       'url': url,
       'group_name': group,
-      'is_favorite': isFavorite ? 1 : 0,
       'is_available': isAvailable ? 1 : 0,
     };
   }
@@ -41,7 +38,6 @@ class Channel {
       logo: map['logo'] ?? '',
       url: map['url'],
       group: map['group_name'] ?? 'Default',
-      isFavorite: (map['is_favorite'] ?? 0) == 1,
       isAvailable: (map['is_available'] ?? 1) == 1,
     );
   }
@@ -53,7 +49,6 @@ class Channel {
     String? logo,
     String? url,
     String? group,
-    bool? isFavorite,
     bool? isAvailable,
   }) {
     return Channel(
@@ -63,7 +58,6 @@ class Channel {
       logo: logo ?? this.logo,
       url: url ?? this.url,
       group: group ?? this.group,
-      isFavorite: isFavorite ?? this.isFavorite,
       isAvailable: isAvailable ?? this.isAvailable,
     );
   }

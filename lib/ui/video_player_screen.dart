@@ -180,12 +180,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   void _switchChannel(Channel channel) {
+    // 先停止当前播放
+    _controller.pause();
+
     setState(() {
       _currentChannel = channel;
       _isInitialized = false;
       _errorMessage = null;
     });
-    _disposePlayer();
+
+    // 先 dispose 旧的 controller
+    _controller.removeListener(_videoListener);
+    _controller.dispose();
+
+    // 再创建新的 controller
     _initializePlayer();
   }
 
