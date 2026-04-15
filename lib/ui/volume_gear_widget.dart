@@ -49,7 +49,7 @@ class _VolumeGearWidgetState extends State<VolumeGearWidget> {
       // 竖向向上和横向向右代表变大
       double delta = details.delta.dx - details.delta.dy;
       _rotation += delta * 0.04;
-      
+
       // 旋转角度限制并映射回音量（0-1）
       double newVolume = (_rotation / (4 * pi)).clamp(0.0, 1.0);
       _rotation = newVolume * 4 * pi; // 严格限制 rotation
@@ -86,9 +86,7 @@ class _VolumeGearWidgetState extends State<VolumeGearWidget> {
             SizedBox(
               width: 80,
               height: 80,
-              child: CustomPaint(
-                painter: _KnobPainter(rotation: _rotation),
-              ),
+              child: CustomPaint(painter: _KnobPainter(rotation: _rotation)),
             ),
             const SizedBox(width: 14),
             // VOLUME 文字
@@ -137,18 +135,18 @@ class _KnobPainter extends CustomPainter {
         ],
         stops: const [0.7, 0.9, 1.0],
         // 光源在左上角，阴影偏移
-        focal: Alignment(-0.2, -0.2), 
+        focal: Alignment(-0.2, -0.2),
       ).createShader(Rect.fromCircle(center: center, radius: holeRadius));
     canvas.drawCircle(center, holeRadius, holePaint);
 
     // 凹槽内缘的一圈深黑色阴影边线，增加真实感
     canvas.drawCircle(
-      center, 
-      holeRadius, 
+      center,
+      holeRadius,
       Paint()
         ..color = Colors.black87
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
+        ..strokeWidth = 2.0,
     );
 
     // --- 开始绘制旋转部分 ---
@@ -159,11 +157,11 @@ class _KnobPainter extends CustomPainter {
 
     // 2. 旋钮主体底座边缘阴影
     canvas.drawCircle(
-      center.translate(1, 1), 
-      knobOuterRadius, 
+      center.translate(1, 1),
+      knobOuterRadius,
       Paint()
         ..color = Colors.black.withValues(alpha: 0.8)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
     );
 
     // 3. 旋钮侧边齿纹 (Ribbed edge)
@@ -190,24 +188,24 @@ class _KnobPainter extends CustomPainter {
       final y1 = centerY + sin(angle) * (knobDomeRadius);
       final x2 = centerX + cos(angle) * knobOuterRadius;
       final y2 = centerY + sin(angle) * knobOuterRadius;
-      
+
       canvas.drawLine(Offset(x1, y1), Offset(x2, y2), toothPaint);
       // 高光线紧贴暗线，做出立体沟壑
       canvas.drawLine(
-        Offset(x1 + cos(angle + 0.02)*1, y1 + sin(angle + 0.02)*1), 
-        Offset(x2 + cos(angle + 0.02)*1, y2 + sin(angle + 0.02)*1), 
-        highlightToothPaint
+        Offset(x1 + cos(angle + 0.02) * 1, y1 + sin(angle + 0.02) * 1),
+        Offset(x2 + cos(angle + 0.02) * 1, y2 + sin(angle + 0.02) * 1),
+        highlightToothPaint,
       );
     }
 
     // 齿轮外侧加个暗圈包裹
     canvas.drawCircle(
-      center, 
-      knobOuterRadius, 
+      center,
+      knobOuterRadius,
       Paint()
         ..color = const Color(0xFF222222)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = 1.5,
     );
 
     // 4. 白色/奶白色圆顶盖 (Dome)
@@ -224,14 +222,14 @@ class _KnobPainter extends CustomPainter {
         focal: const Alignment(-0.3, -0.3),
         focalRadius: 5.0,
       ).createShader(Rect.fromCircle(center: center, radius: knobDomeRadius));
-    
+
     // 盖子投影
     canvas.drawCircle(
-      center.translate(1, 1), 
-      knobDomeRadius, 
+      center.translate(1, 1),
+      knobDomeRadius,
       Paint()
         ..color = Colors.black.withValues(alpha: 0.6)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0),
     );
 
     // 绘制盖子
@@ -239,19 +237,12 @@ class _KnobPainter extends CustomPainter {
 
     // 5. 旋转指示标记 (Indicator dot)
     // 画在顶部的一个小暗点/凹痕
-    final dotCenter = Offset(
-      centerX, 
-      centerY - knobDomeRadius + 6
-    );
+    final dotCenter = Offset(centerX, centerY - knobDomeRadius + 6);
+    canvas.drawCircle(dotCenter, 2.5, Paint()..color = const Color(0xFF666666));
     canvas.drawCircle(
-      dotCenter, 
-      2.5, 
-      Paint()..color = const Color(0xFF666666)
-    );
-    canvas.drawCircle(
-      dotCenter.translate(0, 1), 
-      2.5, 
-      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.6)
+      dotCenter.translate(0, 1),
+      2.5,
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.6),
     );
 
     canvas.restore();
@@ -289,33 +280,21 @@ class TVVolumeOSD extends StatelessWidget {
                   color: Colors.greenAccent.shade400,
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  shadows: [
-                    Shadow(
-                      color: Colors.greenAccent.withValues(alpha: 0.8),
-                      blurRadius: 8,
-                    ),
-                  ],
                 ),
               ),
               // 右上角数值
               Text(
                 '$percent',
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  shadows: [
-                    Shadow(
-                      color: Colors.white.withValues(alpha: 0.6),
-                      blurRadius: 6,
-                    ),
-                  ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          // 进度条容器（直角，绿色边框发光）
+          // 进度条容器（直角，绿色边框）
           Container(
             height: 16,
             decoration: BoxDecoration(
@@ -323,32 +302,16 @@ class TVVolumeOSD extends StatelessWidget {
                 color: Colors.greenAccent.shade400,
                 width: 1.5,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.greenAccent.withValues(alpha: 0.4),
-                  blurRadius: 10,
-                  spreadRadius: 1,
-                ),
-              ],
             ),
             child: Stack(
               children: [
                 // 背景
                 Container(color: Colors.black.withValues(alpha: 0.6)),
-                // 粉色进度条（带荧光效果）
+                // 粉色进度条
                 FractionallySizedBox(
                   widthFactor: volume.clamp(0.0, 1.0),
                   child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF69B4), // 粉色
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF69B4)
-                              .withValues(alpha: 0.6),
-                          blurRadius: 8,
-                        ),
-                      ],
-                    ),
+                    color: const Color(0xFFFF69B4), // 粉色
                   ),
                 ),
               ],

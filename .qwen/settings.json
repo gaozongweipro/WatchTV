@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(flutter *)"
+      "Bash(flutter *)",
+      "Bash(adb *)",
+      "Bash(findstr *)"
     ]
   },
   "$version": 3

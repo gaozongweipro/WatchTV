@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'providers/channel_provider.dart';
@@ -11,14 +12,52 @@ import 'models/channel.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 锁定横屏
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  // 全局错误处理
+  FlutterError.onError = (FlutterErrorDetails details) {
+    debugPrint('Flutter Error: ${details.exception}');
+    debugPrint('Stack trace: ${details.stack}');
+    // 在 release 模式下，可以将错误发送到崩溃报告服务
+    if (kReleaseMode) {
+      // FlutterError.dumpErrorToConsole(details);
+    } else {
+      FlutterError.dumpErrorToConsole(details);
+    }
+  };
 
-  // 隐藏状态栏和导航栏
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  // 添加平台错误处理
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Platform Error: $error');
+    debugPrint('Stack trace: $stack');
+    return true;
+  };
+
+  try {
+    // 锁定横屏
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]).timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        debugPrint('设置屏幕方向超时');
+        return;
+      },
+    );
+
+    // 隐藏状态栏和导航栏
+    await SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.immersiveSticky,
+    ).timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        debugPrint('设置系统 UI 模式超时');
+        return;
+      },
+    );
+  } catch (e) {
+    debugPrint('初始化系统设置时出错: $e');
+    // 继续运行应用，即使设置失败
+  }
 
   runApp(const MyApp());
 }

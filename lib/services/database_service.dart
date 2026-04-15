@@ -25,10 +25,19 @@ class DatabaseService {
     // 开始初始化
     _completer = Completer<Database>();
     try {
-      _database = await _initDatabase();
+      debugPrint('[DatabaseService] 开始初始化数据库');
+      _database = await _initDatabase().timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          debugPrint('[DatabaseService] 数据库初始化超时');
+          throw Exception('数据库初始化超时');
+        },
+      );
       _completer!.complete(_database);
       debugPrint('[DatabaseService] 数据库初始化成功');
     } catch (e, stackTrace) {
+      debugPrint('[DatabaseService] 数据库初始化失败: $e');
+      debugPrint('[DatabaseService] 堆栈跟踪: $stackTrace');
       _completer!.completeError(e, stackTrace);
       _completer = null;
       rethrow;

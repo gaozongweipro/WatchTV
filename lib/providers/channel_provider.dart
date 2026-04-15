@@ -31,10 +31,10 @@ class ChannelProvider extends ChangeNotifier {
   bool get isValidating => _isValidating;
   int get validatedCount => _validatedCount;
   int get validateTotal => _validateTotal;
+
   /// 验证进度文字描述
-  String get validateInfo => _isValidating
-      ? '验证中: $_validatedCount/$_validateTotal'
-      : '';
+  String get validateInfo =>
+      _isValidating ? '验证中: $_validatedCount/$_validateTotal' : '';
 
   /// 检查频道是否已收藏
   bool isChannelFavorite(Channel channel) {
@@ -46,38 +46,64 @@ class ChannelProvider extends ChangeNotifier {
 
   // 加载本地频道（去重显示）
   Future<void> loadChannels() async {
-    final allChannels = await _db.getChannels();
+    debugPrint('[ChannelProvider] 开始加载频道');
+    try {
+      final allChannels = await _db.getChannels().timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          debugPrint('[ChannelProvider] 获取频道列表超时');
+          throw Exception('获取频道列表超时');
+        },
+      );
 
-    // 同时加载收藏状态
-    final favorites = await _db.getFavorites();
-    _favorites = favorites;
-    _favoriteNames.clear();
-    _favoriteTvgIds.clear();
-    for (var fav in favorites) {
-      _favoriteNames.add(fav.name);
-      if (fav.tvgId.isNotEmpty) {
-        _favoriteTvgIds.add(fav.tvgId);
+      debugPrint('[ChannelProvider] 获取到 ${allChannels.length} 个频道');
+
+      // 同时加载收藏状态
+      final favorites = await _db.getFavorites().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          debugPrint('[ChannelProvider] 获取收藏列表超时');
+          return <FavoriteChannel>[];
+        },
+      );
+
+      debugPrint('[ChannelProvider] 获取到 ${favorites.length} 个收藏频道');
+
+      _favorites = favorites;
+      _favoriteNames.clear();
+      _favoriteTvgIds.clear();
+      for (var fav in favorites) {
+        _favoriteNames.add(fav.name);
+        if (fav.tvgId.isNotEmpty) {
+          _favoriteTvgIds.add(fav.tvgId);
+        }
       }
+
+      // 优先按 tvg_id 去重，其次按名称去重
+      final Map<String, Channel> uniqueChannels = {};
+      for (var channel in allChannels) {
+        String key;
+        if (channel.tvgId.isNotEmpty) {
+          key = 'tvg_${channel.tvgId}';
+        } else {
+          key = 'name_${channel.name}';
+        }
+
+        // 保留第一个（最新的）
+        if (!uniqueChannels.containsKey(key)) {
+          uniqueChannels[key] = channel;
+        }
+      }
+
+      _channels = uniqueChannels.values.toList();
+      debugPrint('[ChannelProvider] 频道去重完成，共 ${_channels.length} 个频道');
+      notifyListeners();
+      debugPrint('[ChannelProvider] 频道加载完成');
+    } catch (e, stackTrace) {
+      debugPrint('[ChannelProvider] 加载频道失败: $e');
+      debugPrint('[ChannelProvider] 堆栈跟踪: $stackTrace');
+      rethrow;
     }
-
-    // 优先按 tvg_id 去重，其次按名称去重
-    final Map<String, Channel> uniqueChannels = {};
-    for (var channel in allChannels) {
-      String key;
-      if (channel.tvgId.isNotEmpty) {
-        key = 'tvg_${channel.tvgId}';
-      } else {
-        key = 'name_${channel.name}';
-      }
-
-      // 保留第一个（最新的）
-      if (!uniqueChannels.containsKey(key)) {
-        uniqueChannels[key] = channel;
-      }
-    }
-
-    _channels = uniqueChannels.values.toList();
-    notifyListeners();
   }
 
   // 获取同名频道的所有源（用于换源）

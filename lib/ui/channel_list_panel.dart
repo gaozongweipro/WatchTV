@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/channel_provider.dart';
 import '../models/channel.dart';
 import '../services/epg_service.dart';
+import 'channel_button_widget.dart';
 
 /// 频道列表侧滑面板组件
 class ChannelListPanel extends StatefulWidget {
@@ -106,7 +106,11 @@ class _ChannelListPanelState extends State<ChannelListPanel> {
           decoration: InputDecoration(
             hintText: '搜索频道...',
             hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
-            prefixIcon: const Icon(Icons.search, color: Colors.white38, size: 18),
+            prefixIcon: const Icon(
+              Icons.search,
+              color: Colors.white38,
+              size: 18,
+            ),
             filled: true,
             fillColor: const Color(0xFF1a1a1a),
             border: OutlineInputBorder(
@@ -167,8 +171,10 @@ class _ChannelListPanelState extends State<ChannelListPanel> {
 
         if (channels.isEmpty) {
           return const Center(
-            child: Text('没有找到频道',
-                style: TextStyle(color: Colors.white54, fontSize: 14)),
+            child: Text(
+              '没有找到频道',
+              style: TextStyle(color: Colors.white54, fontSize: 14),
+            ),
           );
         }
 
@@ -187,7 +193,11 @@ class _ChannelListPanelState extends State<ChannelListPanel> {
             final epgTitle = _epgCache[channel.name];
 
             return _buildChannelItem(
-              channel, number, isCurrent, epgTitle, provider,
+              channel,
+              number,
+              isCurrent,
+              epgTitle,
+              provider,
             );
           },
         );
@@ -202,141 +212,17 @@ class _ChannelListPanelState extends State<ChannelListPanel> {
     String? epgTitle,
     ChannelProvider provider,
   ) {
-    return InkWell(
+    return ChannelButtonWidget(
+      channel: channel,
+      number: number,
+      isCurrent: isCurrent,
+      epgTitle: epgTitle,
+      isFavorite: provider.isChannelFavorite(channel),
       onTap: () => widget.onChannelTap(channel),
-      child: Container(
-        height: 52,
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: isCurrent
-              ? Colors.green.withValues(alpha: 0.15)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          children: [
-            // 频道号（小字灰色）
-            SizedBox(
-              width: 28,
-              child: Text(
-                '$number',
-                style: TextStyle(
-                  color: isCurrent ? Colors.green.shade300 : Colors.white30,
-                  fontSize: 11,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            // Logo
-            _buildLogo(channel, isCurrent),
-            const SizedBox(width: 8),
-            // 频道名 + EPG 节目
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    channel.name,
-                    style: TextStyle(
-                      color: isCurrent ? Colors.green : Colors.white,
-                      fontWeight:
-                          isCurrent ? FontWeight.bold : FontWeight.normal,
-                      fontSize: 13,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (epgTitle != null && epgTitle.isNotEmpty)
-                    Text(
-                      '正在播放: $epgTitle',
-                      style: TextStyle(
-                        color: isCurrent
-                            ? Colors.green.shade200
-                            : Colors.white38,
-                        fontSize: 10,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-            ),
-            // 右侧：收藏图标 + 可用状态
-            if (provider.isChannelFavorite(channel))
-              const Padding(
-                padding: EdgeInsets.only(right: 4),
-                child: Icon(Icons.favorite, color: Colors.red, size: 14),
-              ),
-            // 可用性状态圆点
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: channel.isAvailable
-                    ? Colors.green
-                    : Colors.red.shade400,
-                boxShadow: [
-                  BoxShadow(
-                    color: (channel.isAvailable ? Colors.green : Colors.red)
-                        .withValues(alpha: 0.4),
-                    blurRadius: 3,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// 构建频道 Logo
-  Widget _buildLogo(Channel channel, bool isCurrent) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: isCurrent
-            ? Colors.green.withValues(alpha: 0.2)
-            : const Color(0xFF1a1a1a),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: channel.logo.isNotEmpty
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: CachedNetworkImage(
-                imageUrl: channel.logo,
-                fit: BoxFit.cover,
-                memCacheWidth: 64,
-                memCacheHeight: 64,
-                httpHeaders: const {
-                  'User-Agent':
-                      'Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36',
-                  'Referer': '',
-                },
-                placeholder: (_, __) => _buildLogoFallback(channel, isCurrent),
-                errorWidget: (_, __, ___) =>
-                    _buildLogoFallback(channel, isCurrent),
-              ),
-            )
-          : _buildLogoFallback(channel, isCurrent),
-    );
-  }
-
-  /// Logo 加载失败时的回退显示
-  Widget _buildLogoFallback(Channel channel, bool isCurrent) {
-    // 取频道名首字作为缩略
-    final initial = channel.name.isNotEmpty ? channel.name[0] : '?';
-    return Center(
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: isCurrent ? Colors.green : Colors.white54,
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      onFavoriteToggle: () {
+        // 切换收藏状态
+        provider.toggleFavorite(channel);
+      },
     );
   }
 }

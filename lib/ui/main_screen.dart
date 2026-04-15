@@ -16,8 +16,7 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen>
-    with TickerProviderStateMixin {
+class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   VideoPlayerController? _controller;
   Channel? _currentChannel;
   bool _isInitialized = false;
@@ -32,10 +31,16 @@ class _MainScreenState extends State<MainScreen>
   // 音量 OSD 显示控制
   bool _showVolumeOSD = false;
   Timer? _volumeHideTimer;
+  // 频道切换提示显示控制
+  bool _showChannelOSD = false;
+  int _currentChannelIndex = 0;
+  Timer? _channelOSDHideTimer;
 
   @override
   void initState() {
     super.initState();
+    debugPrint('[MainScreen] initState 开始');
+
     // 雪花动画
     _snowAnimationController = AnimationController(
       vsync: this,
@@ -47,51 +52,113 @@ class _MainScreenState extends State<MainScreen>
       vsync: this,
       duration: const Duration(milliseconds: 280),
     );
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(1.0, 0.0), // 从右侧外部
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideAnimationController,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    ));
+    _slideAnimation =
+        Tween<Offset>(
+          begin: const Offset(1.0, 0.0), // 从右侧外部
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(
+            parent: _slideAnimationController,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadLastChannel();
+      debugPrint('[MainScreen] addPostFrameCallback 回调执行');
+      if (mounted) {
+        _loadLastChannel().catchError((error) {
+          debugPrint('[MainScreen] _loadLastChannel 捕获到错误: $error');
+          if (mounted) {
+            setState(() {
+              _errorMessage = '初始化失败: $error';
+            });
+          }
+        });
+      }
     });
+
+    debugPrint('[MainScreen] initState 完成');
   }
 
   Future<void> _loadLastChannel() async {
     if (_isLoading) return;
     _isLoading = true;
 
+    debugPrint('[MainScreen] _loadLastChannel 开始');
+
     try {
       final provider = context.read<ChannelProvider>();
-      await provider.loadChannels().timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => debugPrint('加载频道超时'),
-      );
-      if (!mounted) return;
 
+      // 加载频道列表
+      debugPrint('[MainScreen] 开始加载频道列表');
+      await provider.loadChannels().timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          debugPrint('[MainScreen] 加载频道列表超时');
+          throw Exception('加载频道超时，请检查网络连接');
+        },
+      );
+
+      debugPrint('[MainScreen] 频道列表加载完成，共 ${provider.channels.length} 个频道');
+      if (!mounted) {
+        debugPrint('[MainScreen] 组件已卸载，停止加载');
+        return;
+      }
+
+      // 尝试加载上次观看的频道
+      debugPrint('[MainScreen] 尝试加载上次观看的频道');
       final lastChannel = await provider.getLastChannel().timeout(
         const Duration(seconds: 5),
-        onTimeout: () => null,
+        onTimeout: () {
+          debugPrint('[MainScreen] 加载上次观看频道超时');
+          return null;
+        },
       );
-      if (lastChannel != null && mounted) _playChannel(lastChannel);
-    } catch (e) {
-      debugPrint('加载上次频道失败: $e');
+
+      if (lastChannel != null && mounted) {
+        debugPrint('[MainScreen] 找到上次观看的频道: ${lastChannel.name}');
+        _playChannel(lastChannel);
+      } else {
+        debugPrint('[MainScreen] 没有找到上次观看的频道或组件已卸载');
+      }
+    } catch (e, stackTrace) {
+      debugPrint('[MainScreen] 加载上次频道失败: $e');
+      debugPrint('[MainScreen] 堆栈跟踪: $stackTrace');
+      if (mounted) {
+        setState(() {
+          _errorMessage = '加载频道失败: $e';
+        });
+      }
     } finally {
       _isLoading = false;
+      debugPrint('[MainScreen] _loadLastChannel 完成');
     }
   }
 
-  void _playChannel(Channel channel) {
+  void _playChannel(Channel channel, {int retryCount = 0}) {
+    debugPrint('[MainScreen] _playChannel 开始: ${channel.name}');
+    debugPrint('[MainScreen] 频道 URL: ${channel.url}');
+    debugPrint('[MainScreen] 重试次数: $retryCount');
+
     if (_controller != null) {
       _controller!.removeListener(_onVideoStateChanged);
       _controller!.dispose();
       _controller = null;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      debugPrint('[MainScreen] 组件已卸载，停止播放');
+      return;
+    }
+
+    // 获取频道索引并显示OSD
+    final provider = context.read<ChannelProvider>();
+    final channelIndex = provider.channels.indexWhere(
+      (c) => c.id == channel.id,
+    );
+    if (channelIndex >= 0) {
+      _showChannelSwitchOSD(channelIndex + 1);
+    }
 
     setState(() {
       _currentChannel = channel;
@@ -100,38 +167,67 @@ class _MainScreenState extends State<MainScreen>
     });
 
     try {
+      debugPrint('[MainScreen] 创建 VideoPlayerController');
       _controller = VideoPlayerController.networkUrl(
         Uri.parse(channel.url),
         formatHint: VideoFormat.hls,
         httpHeaders: {
           'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+          'Accept': '*/*',
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          'Accept-Encoding': 'gzip, deflate',
+          'Connection': 'keep-alive',
+          'Referer': '',
         },
       );
+
       _controller!.addListener(_onVideoStateChanged);
+
+      debugPrint('[MainScreen] 开始初始化视频播放器');
       _controller!
           .initialize()
-          .timeout(const Duration(seconds: 15),
-              onTimeout: () => throw Exception('初始化超时'))
+          .timeout(
+            const Duration(seconds: 20), // 增加超时时间
+            onTimeout: () {
+              debugPrint('[MainScreen] 视频播放器初始化超时');
+              throw Exception('视频播放器初始化超时');
+            },
+          )
           .then((_) {
-        if (mounted && _controller != null) {
-          setState(() => _isInitialized = true);
-          _controller!.play();
-          _controller!.setVolume(_volume);
-          context.read<ChannelProvider>().saveLastChannel(channel);
-        }
-      }).catchError((error) {
-        if (mounted) {
-          setState(() {
-            _errorMessage = '播放失败';
-            _isInitialized = false;
+            debugPrint('[MainScreen] 视频播放器初始化成功');
+            if (mounted && _controller != null) {
+              setState(() => _isInitialized = true);
+              _controller!.play();
+              _controller!.setVolume(_volume);
+              context.read<ChannelProvider>().saveLastChannel(channel);
+              debugPrint('[MainScreen] 视频播放已开始');
+            }
+          })
+          .catchError((error) {
+            debugPrint('[MainScreen] 视频播放器初始化失败: $error');
+            if (mounted) {
+              // 自动重试机制：最多重试 2 次
+              if (retryCount < 2) {
+                debugPrint('[MainScreen] 将在 2 秒后自动重试...');
+                Future.delayed(const Duration(seconds: 2), () {
+                  if (mounted && _currentChannel?.id == channel.id) {
+                    _playChannel(channel, retryCount: retryCount + 1);
+                  }
+                });
+              } else {
+                setState(() {
+                  _errorMessage = '播放失败: $error';
+                  _isInitialized = false;
+                });
+              }
+            }
           });
-        }
-      });
     } catch (e) {
+      debugPrint('[MainScreen] 创建视频播放器异常: $e');
       if (mounted) {
         setState(() {
-          _errorMessage = '播放器初始化失败';
+          _errorMessage = '播放器初始化失败: $e';
           _isInitialized = false;
         });
       }
@@ -140,11 +236,34 @@ class _MainScreenState extends State<MainScreen>
 
   void _onVideoStateChanged() {
     if (!mounted || _controller == null) return;
-    if (_controller!.value.hasError) {
+
+    final value = _controller!.value;
+
+    // 检查是否有错误
+    if (value.hasError) {
+      final error = value.errorDescription;
+      debugPrint('[MainScreen] 视频播放错误: $error');
+
       setState(() {
-        _errorMessage = '播放失败';
+        _errorMessage = '播放失败: ${error ?? "未知错误"}';
         _isInitialized = false;
       });
+    }
+
+    // 检查播放是否结束（对于直播流，这通常意味着连接断开）
+    if (value.isInitialized &&
+        value.position >= value.duration &&
+        value.duration > Duration.zero) {
+      debugPrint('[MainScreen] 视频播放结束，可能是直播流连接断开');
+      // 对于直播流，如果播放结束，尝试重新播放
+      if (_currentChannel != null && mounted) {
+        debugPrint('[MainScreen] 尝试重新播放直播流');
+        Future.delayed(const Duration(seconds: 1), () {
+          if (mounted && _controller != null && _currentChannel != null) {
+            _controller!.play();
+          }
+        });
+      }
     }
   }
 
@@ -174,6 +293,18 @@ class _MainScreenState extends State<MainScreen>
     _volumeHideTimer?.cancel();
     _volumeHideTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) setState(() => _showVolumeOSD = false);
+    });
+  }
+
+  /// 显示频道切换 OSD（2秒后自动消失）
+  void _showChannelSwitchOSD(int channelNumber) {
+    _channelOSDHideTimer?.cancel();
+    setState(() {
+      _currentChannelIndex = channelNumber;
+      _showChannelOSD = true;
+    });
+    _channelOSDHideTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showChannelOSD = false);
     });
   }
 
@@ -216,6 +347,7 @@ class _MainScreenState extends State<MainScreen>
   @override
   void dispose() {
     _volumeHideTimer?.cancel();
+    _channelOSDHideTimer?.cancel();
     _controller?.removeListener(_onVideoStateChanged);
     _controller?.dispose();
     _snowAnimationController.dispose();
@@ -313,6 +445,41 @@ class _MainScreenState extends State<MainScreen>
               ),
             ),
           ),
+        // 频道切换 OSD（荧光绿数字化字体，右上角，2秒后自动消失）
+        if (_showChannelOSD)
+          Positioned(
+            top: 20,
+            right: 20,
+            child: AnimatedOpacity(
+              opacity: _showChannelOSD ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 200),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'CH ${_currentChannelIndex.toString().padLeft(2, '0')}',
+                  style: TextStyle(
+                    color: Colors.greenAccent.shade400,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                    shadows: [
+                      Shadow(
+                        color: Colors.greenAccent.withValues(alpha: 0.8),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         // 音量调整 OSD（老式电视荧光进度条，3秒后自动消失）
         if (_showVolumeOSD)
           Positioned(
@@ -394,11 +561,36 @@ class _MainScreenState extends State<MainScreen>
           children: [
             const Icon(Icons.error_outline, color: Colors.red, size: 40),
             const SizedBox(height: 12),
-            Text(_errorMessage!,
-                style: const TextStyle(color: Colors.white, fontSize: 14)),
+            Text(
+              _errorMessage!,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
-            Text(_currentChannel?.name ?? '',
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text(
+              _currentChannel?.name ?? '',
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+            const SizedBox(height: 16),
+            // 重试按钮
+            ElevatedButton.icon(
+              onPressed: () {
+                if (_currentChannel != null) {
+                  debugPrint('[MainScreen] 用户点击重试按钮');
+                  _playChannel(_currentChannel!);
+                }
+              },
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('重试播放'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blueAccent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -406,32 +598,68 @@ class _MainScreenState extends State<MainScreen>
   }
 
   Widget _buildControlPanel(double panelWidth) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _buildTVButton(Icons.list_rounded, '频道', _toggleChannelList),
-        const SizedBox(height: 20),
-        _buildTVButton(Icons.settings_input_antenna_rounded, '源', _showSources),
-        const SizedBox(height: 20),
-        _buildTVButton(Icons.dialpad_rounded, '序号', _showNumberPad),
-        const SizedBox(height: 30),
-        // 齿轮音量控制（露出上半节）
-        VolumeGearWidget(
-          volume: _volume,
-          onVolumeChanged: _setVolume,
-          onAdjustStart: _onVolumeAdjustStart,
-          onAdjustEnd: _onVolumeAdjustEnd,
-        ),
-      ],
+    // 根据面板宽度自适应按钮大小
+    final buttonSize = (panelWidth * 0.35).clamp(50.0, 80.0);
+    final iconSize = buttonSize * 0.35;
+    final fontSize = buttonSize * 0.125;
+    final spacing = buttonSize * 0.25;
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildTVButton(
+            Icons.list_rounded,
+            '频道',
+            _toggleChannelList,
+            buttonSize,
+            iconSize,
+            fontSize,
+          ),
+          SizedBox(height: spacing),
+          _buildTVButton(
+            Icons.settings_input_antenna_rounded,
+            '源',
+            _showSources,
+            buttonSize,
+            iconSize,
+            fontSize,
+          ),
+          SizedBox(height: spacing),
+          _buildTVButton(
+            Icons.dialpad_rounded,
+            '序号',
+            _showNumberPad,
+            buttonSize,
+            iconSize,
+            fontSize,
+          ),
+          SizedBox(height: spacing * 1.5),
+          // 齿轮音量控制（露出上半节）
+          VolumeGearWidget(
+            volume: _volume,
+            onVolumeChanged: _setVolume,
+            onAdjustStart: _onVolumeAdjustStart,
+            onAdjustEnd: _onVolumeAdjustEnd,
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildTVButton(IconData icon, String label, VoidCallback onTap) {
+  Widget _buildTVButton(
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+    double size,
+    double iconSize,
+    double fontSize,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 80,
-        height: 80,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const LinearGradient(
@@ -455,13 +683,16 @@ class _MainScreenState extends State<MainScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 28),
-            const SizedBox(height: 2),
-            Text(label,
-                style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold)),
+            Icon(icon, color: Colors.white, size: iconSize),
+            SizedBox(height: size * 0.025),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),
